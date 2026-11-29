@@ -1,9 +1,11 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.4.7';
+const VERSION = 'v0.4.8';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
   if (el) el.textContent = VERSION;
+  const stopBtn = document.querySelector('.game-stop-btn');
+  if (stopBtn) stopBtn.href = _homeHref();
 });
 
 // ── URL params ────────────────────────────────────────────────────────────────
@@ -26,7 +28,12 @@ const PROFILE_ID  = params.get('profile') || '';
   if (name) name.textContent = PLAYER;
 })();
 
-if (!LEVEL_ID) location.href = 'index.html';
+function _homeHref() {
+  const lang = params.get('lang');
+  return 'index.html' + (lang ? '?lang=' + encodeURIComponent(lang) : '');
+}
+
+if (!LEVEL_ID) location.href = _homeHref();
 
 // ── Constants (spec: principe_scores4cliconvocabulary.md) ─────────────────────
 
@@ -103,7 +110,7 @@ function showStartOverlay(onStart) {
 async function init() {
   try {
     levelData = await gameService.getLevelById(LEVEL_ID);
-    if (!levelData) { alert('Niveau introuvable.'); location.href = 'index.html'; return; }
+    if (!levelData) { alert('Niveau introuvable.'); location.href = _homeHref(); return; }
     document.title = `${levelData.title || levelData.name} — CliConVocabulary`;
     console.log('[level]', {
       sel_color_override: levelData.sel_color_override,
@@ -117,7 +124,7 @@ async function init() {
 
     if (allWords.length === 0) {
       alert('Ce niveau n\'a pas encore de marqueurs placés.');
-      location.href = 'index.html'; return;
+      location.href = _homeHref(); return;
     }
 
     renderLives();
@@ -137,7 +144,7 @@ async function init() {
 
   } catch(err) {
     alert('Erreur : ' + err.message);
-    location.href = 'index.html';
+    location.href = _homeHref();
   }
 }
 
@@ -171,7 +178,7 @@ function renderCurrent() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { stopChrono(); location.href = 'index.html'; }
+  if (e.key === 'Escape') { stopChrono(); location.href = _homeHref(); }
 });
 
 // ── Lives & Score ─────────────────────────────────────────────────────────────
@@ -821,7 +828,7 @@ function showEnd(victory) {
     </div>
   `;
   document.body.appendChild(overlay);
-  document.getElementById('end-back-btn').addEventListener('click',  () => location.href = 'index.html');
+  document.getElementById('end-back-btn').addEventListener('click',  () => location.href = _homeHref());
   document.getElementById('end-retry-btn').addEventListener('click', () => location.reload());
 }
 

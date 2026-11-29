@@ -1,5 +1,15 @@
 // access.js — Supervisor level access management
 
+function _homeHref() {
+  const lang = new URLSearchParams(location.search).get('lang');
+  return 'index.html' + (lang ? '?lang=' + encodeURIComponent(lang) : '');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const backBtn = document.querySelector('.access-back-btn');
+  if (backBtn) backBtn.href = _homeHref();
+});
+
 let difficulties      = [];   // fetched from Firestore level_difficulties
 let families          = [];
 let allLevels         = [];
@@ -13,7 +23,7 @@ let deniedMap         = {};   // profileId -> Set<levelDocId>
 // ── Auth gate ─────────────────────────────────────────────────────────────────
 
 window.onAuthChanged = async (user) => {
-  if (!user) { location.href = 'index.html'; return; }
+  if (!user) { location.href = _homeHref(); return; }
   try {
     await init();
   } catch (e) {
@@ -35,7 +45,7 @@ async function init() {
   difficulties = diffs;
 
   const supervisor = profilesRaw.find(p => p.is_supervisor);
-  if (!supervisor) { location.href = 'index.html'; return; }
+  if (!supervisor) { location.href = _homeHref(); return; }
 
   supervisorId = supervisor.id;
   showLocked   = supervisor.show_locked_levels ?? true;
