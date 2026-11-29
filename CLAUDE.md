@@ -138,6 +138,7 @@ game_types/{id}                    → types de jeu (game_id, id, slug, name, ic
 | 2       | cliconvocabulary  | CliConVocabulary — Anglais   |
 | 3       | calcnplay         | CalcNPlay                    |
 | 4       | cliconvocabulary  | CliConVocabulary — Allemand  |
+| 5       | cliconvocabulary  | CliConVocabulary — Italien   |
 
 CliConVocabulary est multilangue : un `game_id` par langue, résolu via `?lang=` dans
 `cliconvocabulary/langs.js` (`VOCAB_LANGS`). Voir la section CliConVocabulary ci-dessous.
@@ -146,7 +147,7 @@ CliConVocabulary est multilangue : un `game_id` par langue, résolu via `?lang=`
 
 ## CliConVocabulary (dossier cliconvocabulary/)
 
-**game_id : `2` (anglais), `4` (allemand) — slug : `'cliconvocabulary'`** — jeu complet et
+**game_id : `2` (anglais), `4` (allemand), `5` (italien) — slug : `'cliconvocabulary'`** — jeu complet et
 fonctionnel, multilangue.
 
 ### langs.js
@@ -155,7 +156,8 @@ Doit être chargé en premier (avant `game-config.js`/`firebase-service.js`/
 (`shared/editor_manager.html`, `shared/dashboard.js` — chargement silencieusement ignoré
 si absent, pour ne pas casser les autres jeux).
 ```js
-VOCAB_LANGS = [ {game_id:2, code:'en', label:'Anglais'}, {game_id:4, code:'de', label:'Allemand'} ]
+VOCAB_LANGS = [ {game_id:2, code:'en', label:'Anglais'}, {game_id:4, code:'de', label:'Allemand'},
+                {game_id:5, code:'it', label:'Italien'} ]
 VOCAB_LANG  = VOCAB_LANGS.find(l => l.code === (?lang= dans l'URL, défaut 'en'))
 ```
 `GAME_ID` dans `firebase-service.js`/`editor-firebase-service.js` vaut `VOCAB_LANG.game_id`

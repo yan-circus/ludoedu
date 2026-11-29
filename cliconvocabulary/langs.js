@@ -6,6 +6,7 @@
 const VOCAB_LANGS = [
   { game_id: 2, code: 'en', label: 'Anglais',  flag: '🇬🇧' },
   { game_id: 4, code: 'de', label: 'Allemand', flag: '🇩🇪' },
+  { game_id: 5, code: 'it', label: 'Italien',  flag: '🇮🇹' },
 ];
 
 const VOCAB_LANG = VOCAB_LANGS.find(
