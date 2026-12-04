@@ -58,7 +58,14 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 /* ── INDEX PAGE ──────────────────────────────────────────────────────────── */
 /* ══════════════════════════════════════════════════════════════════════════ */
 
-.index-layout { display: flex; flex-direction: column; height: 100vh; background: #5a4dd0; }
+.index-layout { display: flex; flex-direction: column; height: 100vh; background: #1a1530; }  /* fond foncé sous le drapeau (::before, opacité .5) */
+/* Drapeau de la langue en surimpression (--lang-flag défini dans index.html via VOCAB_LANG) */
+.index-layout { position: relative; isolation: isolate; }
+.index-layout::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: #5a4dd0 var(--lang-flag, none) center / cover no-repeat;  /* violet = secours si pas de drapeau */
+  opacity: .5;
+}
 
 /* Header */
 .index-header {
@@ -351,6 +358,23 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 .footer-info     { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
 .footer-lvl-name { font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .footer-lvl-sub  { font-size: 12px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+
+/* ── Lisibilité sur le drapeau de fond : contrôles sur fond sombre translucide ── */
+.index-layout .mode-menu-btn,
+.index-layout .chrono-header-btn,
+.index-layout .icon-btn {
+  background: rgba(20,16,48,.5);
+  backdrop-filter: blur(6px);
+}
+.index-layout .mode-menu-btn:hover,
+.index-layout .chrono-header-btn:hover,
+.index-layout .icon-btn:hover   { background: rgba(20,16,48,.7); }
+.index-layout .chrono-header-btn.on { background: rgba(20,16,48,.75); color: #fff; }
+.index-layout .level-content { background: rgba(20,16,48,.45); backdrop-filter: blur(6px); }
+.index-layout .loading-msg   { color: #fff; }
+.index-layout .index-footer  { background: rgba(20,16,48,.6); }
+.index-layout .footer-empty,
+.index-layout .footer-lvl-sub { color: rgba(255,255,255,.85); }
 
 /* Centered overlay (help, launch panel) */
 .panel-overlay {

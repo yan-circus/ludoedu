@@ -14,6 +14,10 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="langs.js"></script>
+<script>
+  // Drapeau de la langue en surimpression sur le fond (voir .index-layout::before dans game.css)
+  document.documentElement.style.setProperty('--lang-flag', `url(flags/${VOCAB_LANG.code}.svg)`);
+</script>
 <script src="game-config.js"></script>
 <script src="../shared/firebase-core.js"></script>
 <script src="../shared/platform-methods.js"></script>
