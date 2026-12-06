@@ -101,6 +101,9 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 .mode-entry:hover { background: var(--surface2); }
 .mode-entry.active { background: var(--primary-light); color: var(--primary); }
 
+/* Bouton/panneau d'options mobile : invisibles hors téléphone (voir bloc MOBILE) */
+#opts-btn, #opts-panel { display: none; }
+
 /* Chrono header button */
 .chrono-header-btn {
   position: relative; overflow: hidden;
@@ -124,9 +127,6 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 }
 .index-layout .icon-btn:hover { background: rgba(255,255,255,.38); color: #fff; }
 
-/* close-btn rouge */
-#close-btn { background: #ef4444 !important; color: #fff !important; }
-#close-btn:hover { background: #dc2626 !important; }
 
 /* Bouton compte — pill blanc */
 .index-layout #auth-btn {
@@ -745,4 +745,51 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 .cv-toast.cv-toast-show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* ── MOBILE (≤ 750px) — en fin de fichier pour primer sur les règles de base ── */
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* Bouton du menu des modes en icône seule (la liste déroulante garde les libellés) */
+@media (max-width: 750px) {
+  #mode-menu-label { display: none; }
+  .mode-menu-btn   { font-size: 18px; }
+  /* Pas de textes d'aide (navigation par la logique et la mémoire visuelle) */
+  #footer-empty    { display: none; }
+  /* Footer réduit à une fine bande d'infos de débogage */
+  .index-footer    { min-height: 0; padding: 1px 8px; gap: 8px; }
+  .footer-info,
+  .footer-lvl-name,
+  .footer-lvl-sub,
+  .mode-dev        { font-size: 9px; line-height: 1; }
+
+  /* Header sur 1 ligne — gauche : type de jeu, chrono ; droite : accueil, avatar.
+     Son / aide / scores sont déplacés par JS dans le panneau ☰ (ui.mobile_options_panel). */
+  #opts-btn {
+    display: flex; position: fixed; left: 12px; bottom: 22px; z-index: 40;
+    width: 44px; height: 44px; font-size: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.35);
+  }
+  #opts-panel {
+    position: fixed; left: 12px; bottom: 74px; z-index: 40;
+    display: flex; flex-direction: column; gap: 10px; padding: 10px;
+    background: rgba(20,16,48,.85); backdrop-filter: blur(6px);
+    border-radius: 26px; box-shadow: 0 4px 18px rgba(0,0,0,.4);
+  }
+  #opts-panel.hidden { display: none; }
+  #opts-panel > * {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* Carrousel des familles : les onglets éloignés (jusqu'à ±380px) débordaient à droite,
+     Chrome élargissait la page et les boutons fixes (☰, plein écran) sortaient de l'écran.
+     overflow-x: clip coupe à l'horizontale sans rogner l'onglet actif agrandi en hauteur. */
+  .family-tabs-scroll,
+  .index-layout    { overflow-x: clip; }
+  /* Compte : avatar seul (sans le nom), bouton rond */
+  #user-display    { display: none; }
+  .index-layout #auth-btn {
+    width: 36px; height: 36px; padding: 0; gap: 0;
+    justify-content: center; border-radius: 50%;
+  }
 }

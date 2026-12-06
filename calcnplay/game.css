@@ -117,9 +117,6 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
 }
 .index-layout .icon-btn:hover { background: rgba(255,255,255,.38); color: #fff; }
 
-/* close-btn rouge */
-#close-btn { background: #ef4444 !important; color: #fff !important; }
-#close-btn:hover { background: #dc2626 !important; }
 
 /* Bouton compte — pill blanc */
 .index-layout #auth-btn {

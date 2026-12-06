@@ -2,7 +2,7 @@
 // Requires: game-config.js (GAME_CONFIG), firebase-core.js,
 //           platform-methods.js, firebase-service.js (GAME_ID, gameService)
 
-const VERSION = 'v1.4.8';
+const VERSION = 'v1.5.0';
 console.log(`%c${GAME_CONFIG.name} [index] ${VERSION}`, 'color:#6c5ce7;font-weight:bold;font-size:14px');
 
 const _pfx  = GAME_CONFIG.game_id + '-';
@@ -96,7 +96,6 @@ function _buildAppHTML() {
           </button>
           <div id="user-dropdown" class="hidden"></div>
         </div>
-        <button id="close-btn" class="icon-btn" title="Fermer">✕</button>
       </div>
     </div>
   </header>
@@ -1158,11 +1157,40 @@ function launchGame(mode) {
   window.location.href = `game.html?${p}`;
 }
 
-// ── Misc ──────────────────────────────────────────────────────────────────────
 
-document.getElementById('close-btn').addEventListener('click', () => {
-  if (window.history.length > 1) window.history.back(); else window.close();
-});
+// ── Panneau d'options mobile (GAME_CONFIG.ui.mobile_options_panel) ───────────
+// Sur téléphone (≤ 750px), les boutons son / aide / scores quittent le header et sont
+// DÉPLACÉS (pas copiés : handlers et état conservés) dans un panneau ouvert par un
+// bouton ☰. Au-delà de 750px, ils reviennent à leur place d'origine.
+// Le style (#opts-btn, #opts-panel) est fourni par le game.css du jeu.
+
+if (_ui.mobile_options_panel) (function () {
+  const items = ['audio-toggle', 'help-btn', 'score-btn']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  // Ancre (commentaire) devant chaque bouton pour le remettre à sa place d'origine
+  const anchors = items.map(el => { const c = document.createComment(el.id); el.before(c); return c; });
+
+  const btn = document.createElement('button');
+  btn.id = 'opts-btn'; btn.className = 'icon-btn'; btn.textContent = '☰'; btn.title = 'Options';
+  const panel = document.createElement('div');
+  panel.id = 'opts-panel'; panel.className = 'hidden';
+  const layout = document.querySelector('.index-layout');
+  layout.append(btn, panel);
+
+  btn.addEventListener('click', e => { e.stopPropagation(); panel.classList.toggle('hidden'); });
+  document.addEventListener('click', e => {
+    // ferme sur clic extérieur, ou sur aide/scores (qui ouvrent leur propre panneau)
+    if (!panel.contains(e.target) || e.target.closest('#help-btn, #score-btn')) panel.classList.add('hidden');
+  });
+
+  const mq = window.matchMedia('(max-width: 750px)');
+  function place() {
+    if (mq.matches) items.forEach(el => panel.appendChild(el));
+    else { items.forEach((el, i) => anchors[i].after(el)); panel.classList.add('hidden'); }
+  }
+  mq.addEventListener('change', place);
+  place();
+})();
 
 // ── Fullscreen ────────────────────────────────────────────────────────────────
 

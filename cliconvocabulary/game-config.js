@@ -37,6 +37,7 @@ const GAME_CONFIG = {
     difficulty:     false,
     access_control: true,
     item_label:     'mot',
+    mobile_options_panel: true,  // téléphone : son/aide/scores rangés dans un panneau ☰
   },
 
   help_sections: [
