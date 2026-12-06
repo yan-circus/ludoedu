@@ -839,6 +839,15 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   .type-cell        { width: 18px; height: 25px; font-size: 13.2px; }   /* 30×42px, 22px */
   .type-sep         { font-size: 13.2px; margin-bottom: 4px; }
   .type-word-gap    { width: 13px; }
+  /* Mauvaise réponse tapée : bonne réponse en rouge au centre de l'image (créée par game.js),
+     la réponse tapée reste visible dans le header pour comparer */
+  .answer-overlay {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 20; pointer-events: none; max-width: 90%; text-align: center;
+    padding: 8px 18px; border-radius: 14px;
+    background: rgba(255,255,255,.75); color: #e53935;
+    font-size: 28px; font-weight: 800; overflow-wrap: anywhere;
+  }
 
   /* ── Find the word ── */
   .mode-findword .question-hint   { display: none; }        /* « Cliquez sur le point… » */

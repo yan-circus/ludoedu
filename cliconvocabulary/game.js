@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.7.1';
+const VERSION = 'v0.7.2';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -633,6 +633,7 @@ function setupPlay() {
 
 function nextQuestion() {
   if (_typeCleanup) { _typeCleanup(); _typeCleanup = null; }
+  document.querySelectorAll('.answer-overlay').forEach(el => el.remove());
   if (lives <= 0)               { showEnd(false); return; }
   if (playPos >= playQueue.length) { showEnd(true);  return; }
 
@@ -854,9 +855,17 @@ function handleTypeWordAnswer(answer) {
     if (MODE === 'listentype') { stopCurrentAudio(); renderMarkers(activeIdx); }
     else playWordAudio(activeIdx);
     onWrong();
-    document.getElementById('question-zone').innerHTML =
-      `<div class="question-hint">La bonne réponse était :</div>` +
-      `<div class="question-word" style="color:var(--danger)">${esc(w.en)}</div>`;
+    if (_zoomActive()) {
+      // Téléphone : on garde la réponse tapée dans le header (le joueur compare et voit sa
+      // faute) et la bonne réponse s'affiche en rouge au centre de l'image.
+      const ov = document.createElement('div');
+      ov.className = 'answer-overlay'; ov.textContent = w.en;
+      document.getElementById('game-image-area').appendChild(ov);
+    } else {
+      document.getElementById('question-zone').innerHTML =
+        `<div class="question-hint">La bonne réponse était :</div>` +
+        `<div class="question-word" style="color:var(--danger)">${esc(w.en)}</div>`;
+    }
   }
 }
 
