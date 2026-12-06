@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.7.0';
+const VERSION = 'v0.7.1';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -640,17 +640,22 @@ function nextQuestion() {
   questionStartTime = Date.now();
   locked            = false;
   stopCurrentAudio();
-  _zoomAnim++;        // stoppe un éventuel recentrage encore en cours
-  _zoomReset();       // téléphone : retour au zoom par défaut à chaque question
   renderCurrent();
-  // modes où le marqueur actif EST la question : il doit être dans l'écran dès le départ
-  if (MODE !== 'findword' && MODE !== 'listenclick') _zoomReveal(activeIdx, true);
 
   if      (MODE === 'findword')    setupClicWord();
   else if (MODE === 'listenclick') setupListenClick();
   else if (MODE === 'typeword')    setupTypeWord();
   else if (MODE === 'listentype')  setupListenType();
   else if (MODE === 'chooseword')  setupParmi3();
+
+  // Téléphone : zoom par défaut + placement des marqueurs APRÈS la mise en place de la
+  // question. Le clavier (typeword/listentype) est retiré puis remis entre deux questions :
+  // calculer avant donnait des marqueurs décalés (zone d'image mesurée sans le clavier).
+  _zoomAnim++;        // stoppe un éventuel recentrage encore en cours
+  _zoomReset();
+  renderCurrent();
+  // modes où le marqueur actif EST la question : il doit être dans l'écran dès le départ
+  if (MODE !== 'findword' && MODE !== 'listenclick') _zoomReveal(activeIdx, true);
 
   if (CHRONO && _audioUnlocked) {
     const img = document.getElementById('game-image');
