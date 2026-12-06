@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.4.8';
+const VERSION = 'v0.6.0';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
 const params      = new URLSearchParams(location.search);
 const LEVEL_ID    = params.get('level');
 const MODE        = params.get('mode')    || 'findword';
+document.body.classList.add('mode-' + MODE);  // ciblage CSS par mode (ex. .mode-findword, bloc mobile de game.css)
 const SPEED       = parseInt(params.get('speed') || '0');
 const SECONDS     = parseFloat(params.get('seconds') || '0');
 const CHRONO      = SPEED > 0;
@@ -183,6 +184,20 @@ document.addEventListener('keydown', e => {
 
 // ── Lives & Score ─────────────────────────────────────────────────────────────
 
+// Téléphone (≤ 750px) : le compteur quitte l'image pour la 2e ligne du header, à droite.
+// DÉPLACÉ (pas copié) ; revient dans l'image au-delà de 750px. Placement CSS : bloc
+// mobile de game.css. Modes concernés listés ici (on adapte mode par mode).
+const _MOBILE_COUNTER_IN_HEADER = ['findword'];
+if (_MOBILE_COUNTER_IN_HEADER.includes(MODE)) (function () {
+  const counter = document.getElementById('game-counter');
+  const area    = document.getElementById('game-image-area');
+  const header  = document.querySelector('.game-header');
+  const mq      = window.matchMedia('(max-width: 750px)');
+  function place() { (mq.matches ? header : area).appendChild(counter); }
+  mq.addEventListener('change', place);
+  place();
+})();
+
 function renderCounter() {
   const el = document.getElementById('game-counter');
   if (!el) return;
@@ -242,6 +257,7 @@ function lightenColor(hex, factor = 0.55) {
 }
 
 function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
+  _lastMarkerArgs = [highlightIdx, wrongIdx];   // pour redessiner à l'identique pendant un zoom
   const svg = document.getElementById('game-svg');
   svg.innerHTML = '';
   const img = document.getElementById('game-image');
@@ -253,8 +269,10 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
   const H = svg.clientHeight || svg.getBoundingClientRect().height;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-  const size    = levelData.marker_size         || 16;
-  const aSize   = levelData.arrow_size          || 10;
+  const zOn     = _zoomActive();                  // false hors zoom mobile (desktop inchangé)
+  const zs      = _zoomMarkerScale();             // 1 si !zOn
+  const size    = Math.max(zOn ? ZOOM_MARKER_MIN : 0, (levelData.marker_size || 16) * zs);
+  const aSize   = (levelData.arrow_size          || 10) * zs;
   const color   = levelData.marker_color        || '#000000';
   const sColor  = levelData.marker_stroke_color || '#ffffff';
   const sWidth  = levelData.marker_stroke_width || 2;
@@ -325,7 +343,7 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
     // Fixed hit area: matches visual extent at max zoom (size/2 * 1.35)
     const hitC = mkSvg('circle');
     hitC.setAttribute('cx', px); hitC.setAttribute('cy', py);
-    hitC.setAttribute('r', size * 0.675);
+    hitC.setAttribute('r', zOn ? Math.max(size * 0.675, ZOOM_HIT_MIN) : size * 0.675);
     hitC.setAttribute('fill', 'transparent');
     hitC.setAttribute('stroke', 'none');
     hitC.setAttribute('pointer-events', 'all');
@@ -355,6 +373,116 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
     svg.appendChild(wG);
   });
 }
+
+// ── Zoom / déplacement de l'image (téléphone) ─────────────────────────────────
+// Actif seulement sur téléphone (≤ 750px) et dans les modes listés. Pincement à 2 doigts
+// = zoom centré entre les doigts ; 1 doigt = glissement ; molette = zoom (pratique pour
+// tester sur ordi en vue téléphone). Seule l'<img> est transformée ; les marqueurs sont
+// redessinés (positions via getBoundingClientRect, qui inclut la transformation) avec
+// une taille qui suit le zoom, bornée pour rester visibles et cliquables.
+
+const _MOBILE_ZOOM_MODES = ['findword'];
+const ZOOM_MAX           = 5;
+const ZOOM_MARKER_BASE   = 0.6;   // taille des marqueurs au zoom ×1, relative à marker_size
+const ZOOM_MARKER_MIN    = 8;     // diamètre visuel minimal (px)
+const ZOOM_HIT_MIN       = 16;    // rayon minimal de la zone cliquable (px)
+const ZOOM_TAP_SLOP      = 8;     // déplacement (px) au-delà duquel ce n'est plus un clic
+
+const _zoomMq = window.matchMedia('(max-width: 750px)');
+let _zoom = { z: 1, tx: 0, ty: 0 };
+let _lastMarkerArgs = [];
+
+function _zoomActive() { return _MOBILE_ZOOM_MODES.includes(MODE) && _zoomMq.matches; }
+function _zoomMarkerScale() { return _zoomActive() ? ZOOM_MARKER_BASE * _zoom.z : 1; }
+
+// Borne le déplacement : image zoomée plus grande que le cadre → pas de bord vide ;
+// plus petite → centrée.
+function _zoomClamp() {
+  const img = document.getElementById('game-image');
+  const area = document.getElementById('game-image-area');
+  const bx = img.offsetLeft, by = img.offsetTop, bw = img.offsetWidth, bh = img.offsetHeight;
+  const aw = area.clientWidth, ah = area.clientHeight;
+  const w = bw * _zoom.z, h = bh * _zoom.z;
+  _zoom.tx = w > aw ? Math.min(-bx, Math.max(aw - w - bx, _zoom.tx)) : (aw - w) / 2 - bx;
+  _zoom.ty = h > ah ? Math.min(-by, Math.max(ah - h - by, _zoom.ty)) : (ah - h) / 2 - by;
+}
+
+function _zoomApply() {
+  const img = document.getElementById('game-image');
+  if (!_zoomActive()) { img.style.transform = ''; _zoom = { z: 1, tx: 0, ty: 0 }; }
+  else {
+    _zoomClamp();
+    img.style.transformOrigin = '0 0';
+    img.style.transform = `translate(${_zoom.tx}px, ${_zoom.ty}px) scale(${_zoom.z})`;
+  }
+  renderMarkers(..._lastMarkerArgs);
+}
+
+// Zoom vers `nz` en gardant fixe le point (px, py) du cadre (coordonnées relatives au cadre)
+function _zoomAt(nz, px, py) {
+  const img = document.getElementById('game-image');
+  nz = Math.min(ZOOM_MAX, Math.max(1, nz));
+  const bx = img.offsetLeft, by = img.offsetTop;
+  const ux = (px - bx - _zoom.tx) / _zoom.z, uy = (py - by - _zoom.ty) / _zoom.z;
+  _zoom.z = nz;
+  _zoom.tx = px - bx - ux * nz;
+  _zoom.ty = py - by - uy * nz;
+}
+
+if (_MOBILE_ZOOM_MODES.includes(MODE)) (function () {
+  const area = document.getElementById('game-image-area');
+  const pts  = new Map();          // pointerId → {x, y} (relatif au cadre)
+  let moved  = 0;                  // déplacement cumulé du geste en cours
+  let raf    = null;
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = null; _zoomApply(); }); };
+  const rel = e => { const r = area.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+
+  area.addEventListener('pointerdown', e => {
+    if (!_zoomActive()) return;
+    pts.set(e.pointerId, rel(e));
+    if (pts.size === 1) moved = 0;
+  });
+  area.addEventListener('pointermove', e => {
+    if (!_zoomActive() || !pts.has(e.pointerId)) return;
+    const p = rel(e);
+    if (pts.size === 1) {
+      const prev = pts.get(e.pointerId);
+      _zoom.tx += p.x - prev.x; _zoom.ty += p.y - prev.y;
+      moved += Math.hypot(p.x - prev.x, p.y - prev.y);
+      pts.set(e.pointerId, p);
+    } else if (pts.size === 2) {
+      const m0 = mid();
+      pts.set(e.pointerId, p);
+      const m1 = mid();
+      _zoomAt(_zoom.z * (m0.d ? m1.d / m0.d : 1), m0.x, m0.y);
+      _zoom.tx += m1.x - m0.x; _zoom.ty += m1.y - m0.y;
+      moved += ZOOM_TAP_SLOP + 1;  // un pincement n'est jamais un clic
+    }
+    schedule();
+  });
+  const end = e => pts.delete(e.pointerId);
+  area.addEventListener('pointerup', end);
+  area.addEventListener('pointercancel', end);
+  area.addEventListener('pointerleave', end);
+
+  // Après un glissement / pincement, le clic qui suit ne doit pas valoir réponse
+  area.addEventListener('click', e => {
+    if (_zoomActive() && moved > ZOOM_TAP_SLOP) { e.stopPropagation(); e.preventDefault(); }
+    moved = 0;
+  }, true);
+
+  area.addEventListener('wheel', e => {
+    if (!_zoomActive()) return;
+    e.preventDefault();
+    const p = rel(e);
+    _zoomAt(_zoom.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), p.x, p.y);
+    schedule();
+  }, { passive: false });
+
+  _zoomMq.addEventListener('change', _zoomApply);
+  new ResizeObserver(() => { if (_zoomActive()) schedule(); }).observe(area);
+})();
 
 // ── Learning mode ─────────────────────────────────────────────────────────────
 
