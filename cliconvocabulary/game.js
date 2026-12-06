@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.8.0';
+const VERSION = 'v0.8.2';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -176,7 +176,7 @@ function loadImage() {
 
 // Active point hidden before answer in modes where the marker would give away the answer
 function renderCurrent() {
-  const hideActive = MODE === 'findword' || MODE === 'listenclick';
+  const hideActive = MODE === 'findword' || MODE === 'listenclick' || MODE === 'listentype';
   renderMarkers(hideActive ? -1 : activeIdx);
 }
 
@@ -655,7 +655,9 @@ function nextQuestion() {
   _zoomAnim++;        // stoppe un éventuel recentrage encore en cours
   _zoomReset();
   renderCurrent();
-  // modes où le marqueur actif EST la question : il doit être dans l'écran dès le départ
+  // Le point de la réponse doit être dans l'écran dès le départ, sauf dans les modes où
+  // c'est au joueur de le trouver (findword, listenclick). En listentype il est ramené dans
+  // l'écran même s'il n'est pas activé (caché jusqu'à une erreur).
   if (MODE !== 'findword' && MODE !== 'listenclick') _zoomReveal(activeIdx, true);
 
   if (CHRONO && _audioUnlocked) {
@@ -877,11 +879,13 @@ function handleTypeWordAnswer(answer) {
   const w       = allWords[activeIdx];
   const correct = (w.en || '').trim().toLowerCase();
   if (answer.toLowerCase() === correct) {
-    if (MODE === 'listentype') { stopCurrentAudio(); renderMarkers(activeIdx); }
+    // listentype : le marqueur reste caché (il ne s'active qu'en cas d'erreur)
+    if (MODE === 'listentype') stopCurrentAudio();
     else playWordAudio(activeIdx);
     onCorrect();
   } else {
-    if (MODE === 'listentype') { stopCurrentAudio(); renderMarkers(activeIdx); }
+    // listentype : erreur → on montre le marqueur de la bonne réponse (+ recentrage téléphone)
+    if (MODE === 'listentype') { stopCurrentAudio(); renderMarkers(activeIdx); _zoomReveal(activeIdx); }
     else playWordAudio(activeIdx);
     onWrong();
     if (_zoomActive()) {

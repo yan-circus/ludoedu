@@ -857,6 +857,12 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   /* ── Find the word ── */
   .mode-findword .question-hint   { display: none; }        /* « Cliquez sur le point… » */
 
+  /* ── Listen & click ── */
+  .mode-listenclick .question-hint { display: none; }      /* « Cliquez sur le point correspondant à ce que vous entendez » */
+
+  /* ── Listen & type ── */
+  .mode-listentype .question-hint  { display: none; }      /* « Tapez le mot que vous entendez » */
+
   /* ── Choose the word : les 3 choix côte à côte sur la ligne 2 ── */
   .mode-chooseword .question-hint { display: none; }        /* « Quel est le mot… » */
   .mode-chooseword .question-zone { padding: 0 44px; }      /* laisse la place au compteur, centrage symétrique */

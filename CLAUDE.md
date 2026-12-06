@@ -202,7 +202,7 @@ Appelle `gameService.getWords`, `saveScore`, `updateProgress`.
 **Comportements audio notables :**
 - `stopCurrentAudio()` — helper qui fait `pause()` + `src=''` pour libérer la ressource
 - `typeword`/`chooseword` : attend la fin de l'audio avant d'afficher la question suivante (`_afterAnswer` avec `waitAudio=true`)
-- `listentype` : audio joué + marqueur actif pendant la question (renforcement image/audio) ; audio stoppé dès validation, **pas** rejoué
+- `listentype` : audio joué, marqueur de la réponse **caché** pendant la question (sinon il donne la réponse) ; il n'est montré qu'en cas d'erreur. Audio stoppé dès validation, **pas** rejoué
 - `listenclick` : même comportement que `listentype` pour le chrono (attend la fin audio avant de démarrer)
 - `learning` : séparateur `→` entre mot anglais et traduction française
 
