@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.6.3';
+const VERSION = 'v0.7.0';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -131,6 +131,8 @@ async function init() {
     renderLives();
     setupChronoBar();
     await loadImage();
+    _zoomReset();   // téléphone : zoom par défaut (image sur toute la hauteur)
+    renderCurrent();
 
     if (MODE === 'learning') {
       _audioUnlocked = true;
@@ -186,9 +188,8 @@ document.addEventListener('keydown', e => {
 
 // Téléphone (≤ 750px) : le compteur quitte l'image pour la 2e ligne du header, à droite.
 // DÉPLACÉ (pas copié) ; revient dans l'image au-delà de 750px. Placement CSS : bloc
-// mobile de game.css. Modes concernés listés ici (on adapte mode par mode).
-const _MOBILE_COUNTER_IN_HEADER = ['findword'];
-if (_MOBILE_COUNTER_IN_HEADER.includes(MODE)) (function () {
+// mobile de game.css. Tous les modes.
+(function () {
   const counter = document.getElementById('game-counter');
   const area    = document.getElementById('game-image-area');
   const header  = document.querySelector('.game-header');
@@ -382,7 +383,6 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
 // redessinés (positions via getBoundingClientRect, qui inclut la transformation) avec
 // une taille qui suit le zoom, bornée pour rester visibles et cliquables.
 
-const _MOBILE_ZOOM_MODES = ['findword'];
 const ZOOM_MAX           = 5;     // zoom max (au moins 3× le zoom par défaut)
 // Taille des marqueurs proportionnelle à la largeur AFFICHÉE de l'image (zoom compris) :
 // marker_size (px, réglé dans l'éditeur sur ordi) vaut pour une image affichée sur
@@ -396,7 +396,7 @@ const _zoomMq = window.matchMedia('(max-width: 750px)');
 let _zoom = { z: 1, tx: 0, ty: 0 };
 let _lastMarkerArgs = [];
 
-function _zoomActive() { return _MOBILE_ZOOM_MODES.includes(MODE) && _zoomMq.matches; }
+function _zoomActive() { return _zoomMq.matches; }   // tous les modes, téléphone seulement
 function _zoomMarkerScale() {
   if (!_zoomActive()) return 1;
   const w = document.getElementById('game-image').offsetWidth;   // largeur à zoom ×1
@@ -438,7 +438,7 @@ function _zoomReset() {
 const ZOOM_REVEAL_MARGIN = 0.15;  // marge minimale au bord, en fraction du cadre
 const ZOOM_REVEAL_MS     = 400;
 let _zoomAnim = 0;                // jeton : un nouveau geste annule l'animation en cours
-function _zoomReveal(idx) {
+function _zoomReveal(idx, instant = false) {
   const w = allWords[idx];
   if (!_zoomActive() || !w || !w.point) return;
   const img = document.getElementById('game-image'), area = document.getElementById('game-image-area');
@@ -454,6 +454,7 @@ function _zoomReveal(idx) {
   const from = { tx: _zoom.tx, ty: _zoom.ty };
   _zoom.tx += dx; _zoom.ty += dy; _zoomClamp();
   const to = { tx: _zoom.tx, ty: _zoom.ty };
+  if (instant) { _zoomApply(); return; }
   _zoom.tx = from.tx; _zoom.ty = from.ty;
   const token = ++_zoomAnim, t0 = performance.now();
   (function step(now) {
@@ -488,7 +489,7 @@ function _zoomAt(nz, px, py) {
   _zoom.ty = py - by - uy * nz;
 }
 
-if (_MOBILE_ZOOM_MODES.includes(MODE)) (function () {
+(function () {
   const area = document.getElementById('game-image-area');
   const pts  = new Map();          // pointerId → {x, y} (relatif au cadre)
   let moved  = 0;                  // déplacement cumulé du geste en cours
@@ -642,6 +643,8 @@ function nextQuestion() {
   _zoomAnim++;        // stoppe un éventuel recentrage encore en cours
   _zoomReset();       // téléphone : retour au zoom par défaut à chaque question
   renderCurrent();
+  // modes où le marqueur actif EST la question : il doit être dans l'écran dès le départ
+  if (MODE !== 'findword' && MODE !== 'listenclick') _zoomReveal(activeIdx, true);
 
   if      (MODE === 'findword')    setupClicWord();
   else if (MODE === 'listenclick') setupListenClick();
@@ -959,6 +962,8 @@ function onChronoOut() {
   if (MODE === 'typeword' || MODE === 'listentype') { handleTypeWordAnswer(''); return; }
   showFeedback('Temps écoulé !', false);
   onWrong();
+  // Téléphone, Find the word : montrer la bonne réponse (+ la ramener dans l'écran)
+  if (MODE === 'findword' && _zoomActive()) { renderMarkers(activeIdx); _zoomReveal(activeIdx); }
 }
 
 // ── Feedback toast ────────────────────────────────────────────────────────────
