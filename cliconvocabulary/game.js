@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.6.0';
+const VERSION = 'v0.6.3';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -275,7 +275,8 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
   const aSize   = (levelData.arrow_size          || 10) * zs;
   const color   = levelData.marker_color        || '#000000';
   const sColor  = levelData.marker_stroke_color || '#ffffff';
-  const sWidth  = levelData.marker_stroke_width || 2;
+  const sWidth  = zOn ? Math.max(0.75, (levelData.marker_stroke_width || 2) * zs)
+                      : (levelData.marker_stroke_width || 2);
   const lStyle  = levelData.line_style          || 'solid';
   const aHead   = levelData.arrow_head          || 'point';
   const opacity = (levelData.marker_opacity     || 80) / 100;
@@ -305,7 +306,7 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
       line.setAttribute('x1', px); line.setAttribute('y1', py);
       line.setAttribute('x2', ax); line.setAttribute('y2', ay);
       line.setAttribute('stroke', pFill);
-      line.setAttribute('stroke-width', Math.max(1, sWidth - 1));
+      line.setAttribute('stroke-width', zOn ? Math.max(0.75, sWidth * 0.5) : Math.max(1, sWidth - 1));
       if (lStyle === 'dashed') line.setAttribute('stroke-dasharray', '7,4');
       line.setAttribute('stroke-linecap', 'round');
       wG.appendChild(line);
@@ -382,9 +383,12 @@ function renderMarkers(highlightIdx = activeIdx, wrongIdx = -1) {
 // une taille qui suit le zoom, bornée pour rester visibles et cliquables.
 
 const _MOBILE_ZOOM_MODES = ['findword'];
-const ZOOM_MAX           = 5;
-const ZOOM_MARKER_BASE   = 0.6;   // taille des marqueurs au zoom ×1, relative à marker_size
-const ZOOM_MARKER_MIN    = 8;     // diamètre visuel minimal (px)
+const ZOOM_MAX           = 5;     // zoom max (au moins 3× le zoom par défaut)
+// Taille des marqueurs proportionnelle à la largeur AFFICHÉE de l'image (zoom compris) :
+// marker_size (px, réglé dans l'éditeur sur ordi) vaut pour une image affichée sur
+// ZOOM_REF_WIDTH px de large → même taille relative à l'image que sur ordi.
+const ZOOM_REF_WIDTH     = 1200;  // largeur d'image « typique » sur ordi (px)
+const ZOOM_MARKER_MIN    = 4;     // diamètre visuel minimal (px)
 const ZOOM_HIT_MIN       = 16;    // rayon minimal de la zone cliquable (px)
 const ZOOM_TAP_SLOP      = 8;     // déplacement (px) au-delà duquel ce n'est plus un clic
 
@@ -393,7 +397,11 @@ let _zoom = { z: 1, tx: 0, ty: 0 };
 let _lastMarkerArgs = [];
 
 function _zoomActive() { return _MOBILE_ZOOM_MODES.includes(MODE) && _zoomMq.matches; }
-function _zoomMarkerScale() { return _zoomActive() ? ZOOM_MARKER_BASE * _zoom.z : 1; }
+function _zoomMarkerScale() {
+  if (!_zoomActive()) return 1;
+  const w = document.getElementById('game-image').offsetWidth;   // largeur à zoom ×1
+  return w ? (w * _zoom.z) / ZOOM_REF_WIDTH : 1;
+}
 
 // Borne le déplacement : image zoomée plus grande que le cadre → pas de bord vide ;
 // plus petite → centrée.
@@ -407,7 +415,58 @@ function _zoomClamp() {
   _zoom.ty = h > ah ? Math.min(-by, Math.max(ah - h - by, _zoom.ty)) : (ah - h) / 2 - by;
 }
 
-function _zoomApply() {
+// Zoom par défaut sur téléphone : l'image remplit toute la hauteur du cadre (centrée).
+function _zoomDefault() {
+  const img = document.getElementById('game-image');
+  const ah  = document.getElementById('game-image-area').clientHeight;
+  return img.offsetHeight ? Math.max(1, ah / img.offsetHeight) : 1;
+}
+function _zoomMax() { return Math.max(ZOOM_MAX, _zoomDefault() * 3); }
+
+// Remet le zoom par défaut, centré (lancement du niveau et chaque nouvelle question).
+function _zoomReset() {
+  if (!_zoomActive()) return;
+  _zoom = { z: _zoomDefault(), tx: 0, ty: 0 };
+  const img = document.getElementById('game-image'), area = document.getElementById('game-image-area');
+  _zoom.tx = (area.clientWidth  - img.offsetWidth  * _zoom.z) / 2 - img.offsetLeft;
+  _zoom.ty = (area.clientHeight - img.offsetHeight * _zoom.z) / 2 - img.offsetTop;
+  _zoomApply(false);
+}
+
+// Mauvaise réponse : si le marqueur de la bonne réponse est hors de l'écran (ou trop près
+// du bord), on fait glisser l'image en douceur juste assez pour le montrer (zoom inchangé).
+const ZOOM_REVEAL_MARGIN = 0.15;  // marge minimale au bord, en fraction du cadre
+const ZOOM_REVEAL_MS     = 400;
+let _zoomAnim = 0;                // jeton : un nouveau geste annule l'animation en cours
+function _zoomReveal(idx) {
+  const w = allWords[idx];
+  if (!_zoomActive() || !w || !w.point) return;
+  const img = document.getElementById('game-image'), area = document.getElementById('game-image-area');
+  const aw = area.clientWidth, ah = area.clientHeight;
+  const mx = aw * ZOOM_REVEAL_MARGIN, my = ah * ZOOM_REVEAL_MARGIN;
+  // position actuelle du point dans le cadre
+  const px = img.offsetLeft + _zoom.tx + (w.point.x / 100) * img.offsetWidth  * _zoom.z;
+  const py = img.offsetTop  + _zoom.ty + (w.point.y / 100) * img.offsetHeight * _zoom.z;
+  const dx = px < mx ? mx - px : px > aw - mx ? (aw - mx) - px : 0;
+  const dy = py < my ? my - py : py > ah - my ? (ah - my) - py : 0;
+  if (!dx && !dy) return;
+  // cible bornée (pas de bord vide), puis interpolation
+  const from = { tx: _zoom.tx, ty: _zoom.ty };
+  _zoom.tx += dx; _zoom.ty += dy; _zoomClamp();
+  const to = { tx: _zoom.tx, ty: _zoom.ty };
+  _zoom.tx = from.tx; _zoom.ty = from.ty;
+  const token = ++_zoomAnim, t0 = performance.now();
+  (function step(now) {
+    if (token !== _zoomAnim) return;
+    const t = Math.min(1, (now - t0) / ZOOM_REVEAL_MS), e = 1 - Math.pow(1 - t, 3);  // ease-out
+    _zoom.tx = from.tx + (to.tx - from.tx) * e;
+    _zoom.ty = from.ty + (to.ty - from.ty) * e;
+    _zoomApply();
+    if (t < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+function _zoomApply(render = true) {
   const img = document.getElementById('game-image');
   if (!_zoomActive()) { img.style.transform = ''; _zoom = { z: 1, tx: 0, ty: 0 }; }
   else {
@@ -415,13 +474,13 @@ function _zoomApply() {
     img.style.transformOrigin = '0 0';
     img.style.transform = `translate(${_zoom.tx}px, ${_zoom.ty}px) scale(${_zoom.z})`;
   }
-  renderMarkers(..._lastMarkerArgs);
+  if (render) renderMarkers(..._lastMarkerArgs);
 }
 
 // Zoom vers `nz` en gardant fixe le point (px, py) du cadre (coordonnées relatives au cadre)
 function _zoomAt(nz, px, py) {
   const img = document.getElementById('game-image');
-  nz = Math.min(ZOOM_MAX, Math.max(1, nz));
+  nz = Math.min(_zoomMax(), Math.max(1, nz));
   const bx = img.offsetLeft, by = img.offsetTop;
   const ux = (px - bx - _zoom.tx) / _zoom.z, uy = (py - by - _zoom.ty) / _zoom.z;
   _zoom.z = nz;
@@ -440,6 +499,7 @@ if (_MOBILE_ZOOM_MODES.includes(MODE)) (function () {
 
   area.addEventListener('pointerdown', e => {
     if (!_zoomActive()) return;
+    _zoomAnim++;   // un geste du joueur interrompt un recentrage en cours
     pts.set(e.pointerId, rel(e));
     if (pts.size === 1) moved = 0;
   });
@@ -480,7 +540,7 @@ if (_MOBILE_ZOOM_MODES.includes(MODE)) (function () {
     schedule();
   }, { passive: false });
 
-  _zoomMq.addEventListener('change', _zoomApply);
+  _zoomMq.addEventListener('change', () => { _zoomApply(); _zoomReset(); });
   new ResizeObserver(() => { if (_zoomActive()) schedule(); }).observe(area);
 })();
 
@@ -579,6 +639,8 @@ function nextQuestion() {
   questionStartTime = Date.now();
   locked            = false;
   stopCurrentAudio();
+  _zoomAnim++;        // stoppe un éventuel recentrage encore en cours
+  _zoomReset();       // téléphone : retour au zoom par défaut à chaque question
   renderCurrent();
 
   if      (MODE === 'findword')    setupClicWord();
@@ -633,6 +695,7 @@ function handleClicWordAnswer(clickedIdx) {
   } else {
     onWrong();
     renderMarkers(activeIdx, clickedIdx);
+    _zoomReveal(activeIdx);   // téléphone : amène la bonne réponse dans l'écran
   }
 }
 
