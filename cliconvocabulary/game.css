@@ -568,6 +568,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   transition: background .1s;
 }
 .type-kb-key:active { background: rgba(255,255,255,.35); }
+.type-kb-key.kb-pressed { background: rgba(255,255,255,.35); }  /* touche retenue (game.js) */
 .type-kb-del { width: 90px; font-size: 18px; }
 
 /* Game body */
@@ -834,6 +835,10 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   .type-kb-key      { flex: 0 1 calc((100% - 9 * 4px) / 10); width: auto; min-width: 0;
                       height: 42px; font-size: 15px; padding: 0; }
   .type-kb-del      { flex-basis: calc((100% - 9 * 4px) / 10 * 1.5); }
+  /* :active colorerait la touche sous le doigt, pas forcément la touche retenue
+     (zone agrandie de la lettre attendue) → seul .kb-pressed (posé par game.js) colore */
+  .type-kb-key:active { background: rgba(255,255,255,.15); }
+  .type-kb-key.kb-pressed { background: rgba(255,255,255,.35); }
   /* Cases de la réponse tapée : 60 % (police, cases, espacements) pour que les mots longs tiennent */
   .type-boxes       { gap: 4px; }
   .type-cell        { width: 18px; height: 25px; font-size: 13.2px; }   /* 30×42px, 22px */

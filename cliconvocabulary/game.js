@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.7.2';
+const VERSION = 'v0.8.0';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -710,6 +710,8 @@ function handleClicWordAnswer(clickedIdx) {
 
 // ── Type the word ─────────────────────────────────────────────────────────────
 
+const KB_EXPAND = 0.25;   // téléphone : agrandissement invisible de la touche attendue (+25 %)
+
 const AZERTY_ROWS = [
   ['A','Z','E','R','T','Y','U','I','O','P'],
   ['Q','S','D','F','G','H','J','K','L','M'],
@@ -803,17 +805,44 @@ function _attachTypeInput() {
 
   const kb = document.createElement('div');
   kb.className = 'type-keyboard';
+  const keyBtns = {};   // lettre → bouton
   AZERTY_ROWS.forEach(row => {
     const rowEl = document.createElement('div');
     rowEl.className = 'type-kb-row';
     row.forEach(k => {
       const btn = document.createElement('button');
       btn.className = 'type-kb-key' + (k === '⌫' ? ' type-kb-del' : '');
-      btn.textContent = k;
-      btn.addEventListener('pointerdown', e => { e.preventDefault(); pressKey(k); });
+      btn.textContent = k; btn.dataset.key = k;
+      keyBtns[k] = btn;
       rowEl.appendChild(btn);
     });
     kb.appendChild(rowEl);
+  });
+
+  // Touche retenue pour un appui. Téléphone : la touche de la lettre ATTENDUE a une zone
+  // de détection invisible agrandie de KB_EXPAND (déborde sur ses voisines) pour absorber
+  // les fautes de frappe ; un appui franc au centre d'une autre touche reste une faute.
+  const letters = answer.replace(/[^a-zA-Z]/g, '');   // mêmes lettres que les cases (twBuildTemplate)
+  function resolveKey(e) {
+    if (_zoomActive() && typed.length < letters.length) {
+      const exp = keyBtns[letters[typed.length].toUpperCase()];
+      if (exp) {
+        const r = exp.getBoundingClientRect();
+        const mx = r.width * KB_EXPAND / 2, my = r.height * KB_EXPAND / 2;
+        if (e.clientX >= r.left - mx && e.clientX <= r.right + mx &&
+            e.clientY >= r.top - my  && e.clientY <= r.bottom + my) return exp;
+      }
+    }
+    return e.target.closest('.type-kb-key');
+  }
+  kb.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const btn = resolveKey(e);
+    if (!btn) return;
+    // retour visuel sur la touche RETENUE (pas forcément celle sous le doigt)
+    btn.classList.add('kb-pressed');
+    setTimeout(() => btn.classList.remove('kb-pressed'), 150);
+    pressKey(btn.dataset.key);
   });
   document.querySelector('.game-layout').appendChild(kb);
 
