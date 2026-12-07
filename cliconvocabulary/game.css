@@ -635,6 +635,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   background: var(--surface2); cursor: pointer; color: var(--text);
 }
 .learn-sort-btn:hover { background: var(--primary); color: #fff; }
+.learn-sort-btn:not(.active) { opacity: .45; }   /* tri inactif estompé ; actif = plein */
 .learn-word-count { font-size: 11px; color: var(--text-muted); }
 .learning-list { flex: 1; overflow-y: auto; padding: 8px; }
 .learn-word-item {

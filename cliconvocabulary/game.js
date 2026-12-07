@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.8.8';
+const VERSION = 'v0.8.9';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -545,7 +545,19 @@ function _zoomAt(nz, px, py) {
 
 // ── Learning mode ─────────────────────────────────────────────────────────────
 
-let _learnSortAsc = true;
+// Tri de la liste : 'order' = ordre du niveau (celui de l'éditeur, champ `order`, déjà
+// respecté par getWords → index dans allWords), 'alpha' = alphabétique. Défaut : ordre, croissant.
+let _learnSort = { key: 'order', asc: true };
+
+function _renderSortButtons() {
+  const arrow = _learnSort.asc ? '↑' : '↓';
+  const order = document.getElementById('learn-sort-order');
+  const alpha = document.getElementById('learn-sort-alpha');
+  order.classList.toggle('active', _learnSort.key === 'order');
+  alpha.classList.toggle('active', _learnSort.key === 'alpha');
+  order.textContent = _learnSort.key === 'order' ? arrow : '↑';
+  alpha.textContent = 'A' + (_learnSort.key === 'alpha' ? arrow : '↑');
+}
 
 function setupLearning() {
   activeIdx = -1;
@@ -555,18 +567,24 @@ function setupLearning() {
 
   container.innerHTML = `
     <div class="learning-header">
-      <button id="learn-sort-btn" class="learn-sort-btn" title="Trier">A↑</button>
+      <button id="learn-sort-order" class="learn-sort-btn" title="Ordre du niveau">↑</button>
+      <button id="learn-sort-alpha" class="learn-sort-btn" title="Ordre alphabétique">A↑</button>
       <span id="learn-word-count" class="learn-word-count"></span>
     </div>
     <div class="learning-list" id="learning-list"></div>
   `;
   document.getElementById('game-body').insertBefore(container, document.getElementById('game-image-area'));
 
-  document.getElementById('learn-sort-btn').addEventListener('click', () => {
-    _learnSortAsc = !_learnSortAsc;
-    document.getElementById('learn-sort-btn').textContent = _learnSortAsc ? 'A↑' : 'A↓';
-    renderLearningList(activeIdx);
+  // Clic sur le bouton du tri actif → inverse le sens ; sur l'autre → change de tri (croissant)
+  [['order', 'learn-sort-order'], ['alpha', 'learn-sort-alpha']].forEach(([key, id]) => {
+    document.getElementById(id).addEventListener('click', () => {
+      if (_learnSort.key === key) _learnSort.asc = !_learnSort.asc;
+      else _learnSort = { key, asc: true };
+      _renderSortButtons();
+      renderLearningList(activeIdx);
+    });
   });
+  _renderSortButtons();
 
   renderLearningList(-1);
   document.getElementById('question-zone').innerHTML = '';
@@ -592,8 +610,10 @@ function renderLearningList(selIdx) {
   if (!list) return;
 
   const indices = allWords.map((_, i) => i).sort((a, b) => {
-    const cmp = (allWords[a].en || allWords[a].fr).localeCompare(allWords[b].en || allWords[b].fr);
-    return _learnSortAsc ? cmp : -cmp;
+    const cmp = _learnSort.key === 'alpha'
+      ? (allWords[a].en || allWords[a].fr).localeCompare(allWords[b].en || allWords[b].fr)
+      : a - b;
+    return _learnSort.asc ? cmp : -cmp;
   });
 
   document.getElementById('learn-word-count').textContent = `${allWords.length} mots`;

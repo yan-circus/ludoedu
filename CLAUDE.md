@@ -61,6 +61,8 @@ GAME_CONFIG.ui = {
   difficulty:     bool,   // affiche la barre de difficulté
   access_control: bool,   // affiche le lien "Niveaux autorisés" (access.html)
   item_label:     string, // label au singulier pour le compteur footer (ex: 'mot', 'question')
+  mobile_options_panel: bool, // téléphone : son/aide/scores DÉPLACÉS (pas copiés) dans un
+                              // panneau ouvert par un bouton ☰ flottant en bas à gauche
 }
 GAME_CONFIG.help_sections  // [{title, text}] — contenu du panneau Aide
 ```
@@ -171,7 +173,7 @@ GAME_CONFIG.game_id = 'cliconvocabulary'
 GAME_CONFIG.name    = 'CliConVocabulary'
 GAME_CONFIG.modes   = [ learning(0), findword(1), chooseword(2), typeword(3), listenclick(4), listentype(5) ]
 GAME_CONFIG.ui      = { level_display:'thumbnail', audio:true, chrono:true, difficulty:false,
-                        access_control:true, item_label:'mot' }
+                        access_control:true, item_label:'mot', mobile_options_panel:true }
 // Backward compat game.js :
 GAME_CONFIG.game_types = { learning:0, findword:1, chooseword:2, typeword:3, listenclick:4, listentype:5 }
 GAME_CONFIG.chrono_s   = { findword:8, chooseword:5, typeword:20, listenclick:5, listentype:20 }
@@ -204,7 +206,60 @@ Appelle `gameService.getWords`, `saveScore`, `updateProgress`.
 - `typeword`/`chooseword` : attend la fin de l'audio avant d'afficher la question suivante (`_afterAnswer` avec `waitAudio=true`)
 - `listentype` : audio joué, marqueur de la réponse **caché** pendant la question (sinon il donne la réponse) ; il n'est montré qu'en cas d'erreur. Audio stoppé dès validation, **pas** rejoué
 - `listenclick` : même comportement que `listentype` pour le chrono (attend la fin audio avant de démarrer)
-- `learning` : séparateur `→` entre mot anglais et traduction française
+- `learning` : séparateur `→` entre mot anglais et traduction française (desktop ; masqué sur téléphone).
+  Liste triable (`_learnSort {key, asc}`) : bouton ↑/↓ = ordre du niveau (index dans `allWords`,
+  `getWords` trie par `order`), bouton A↑/A↓ = alphabétique. Défaut : ordre du niveau croissant.
+
+Bouton en haut à gauche (`.game-stop-btn`) : ✕ « Fermer » dans **tous** les modes, apprentissage
+compris → retour à la sélection des niveaux (`_homeHref()`, garde `?lang=`).
+
+### Adaptation téléphone (≤ 750 px, portrait)
+
+Règle : chaque adaptation mobile ne s'applique **qu'au téléphone** — desktop et tablette
+inchangés — sauf exception demandée explicitement. On reste en **portrait**.
+
+**CSS** : toutes les règles mobile sont **à la fin** de `cliconvocabulary/game.css`, dans des
+blocs `@media (max-width: 750px)` (placés avant les règles de base, elles étaient écrasées).
+Un bloc pour l'accueil, puis un bloc pour la page de jeu : règles communes sans préfixe, puis
+sous-sections par mode préfixées `.mode-<slug>` (`game.js` ajoute `mode-<MODE>` sur `<body>`).
+
+**Accueil** (`shared/index.js` + game.css) : header sur 1 ligne (gauche : type de jeu en icône
+seule, chrono ; droite : 🏠, avatar rond sans nom), panneau ☰ (`ui.mobile_options_panel`),
+textes d'aide masqués, footer réduit à une fine bande de débogage, `overflow-x: clip` sur le
+carrousel des familles (sinon la page s'élargit et les éléments `position: fixed` sortent).
+
+**Page de jeu — commun à tous les modes :**
+- Header en grille 2 lignes : ligne 1 = ✕ · score (centré, 70 %, bleu clair) · vies 60 % +
+  avatar sans nom ; ligne 2 = zone de question + compteur `#game-counter`, **déplacé** en JS de
+  l'image vers le header (revient dans l'image au-delà de 750 px). Textes d'indice masqués.
+- Zoom de l'image (`_zoom*`) : pincement 2 doigts, glissement 1 doigt, molette (test sur ordi).
+  Seule l'`<img>` est transformée, les marqueurs sont redessinés à une taille proportionnelle
+  à la largeur affichée (`marker_size × largeur × zoom / ZOOM_REF_WIDTH`), min visuel 4 px,
+  rayon cliquable min 16 px ; un geste > 8 px n'est pas un clic.
+  `_zoomReset()` = zoom par défaut (image sur toute la hauteur), à chaque question ;
+  `_zoomReveal(idx, instant)` = fait glisser l'image pour amener un marqueur à ≥ 15 % du bord.
+  **Piège** : tout calcul de zoom/position de marqueurs doit se faire **après** la mise en
+  place complète de la question (header, clavier, liste d'apprentissage), sinon décalage.
+- Bonne réponse montrée et recentrée en cas d'erreur ou de temps écoulé.
+- Clavier AZERTY à la largeur de l'écran (touches à 1/10e de la ligne, ⌫ = 1,5 touche) ;
+  cases de réponse à 60 %. La touche de la lettre **attendue** a une zone de détection
+  invisible agrandie (`KB_EXPAND`, détection dans `resolveKey`) ; la touche **retenue**
+  s'allume (`.kb-pressed`), `:active` est neutralisé.
+- Mauvaise réponse tapée (typeword/listentype) : bonne réponse en rouge au centre de l'image
+  (`.answer-overlay`, retiré dans `nextQuestion`), la réponse tapée reste dans le header.
+
+**Par mode :**
+- `chooseword` : 3 choix côte à côte sur la ligne 2.
+- `listentype` : image recentrée à chaque question sur le point de la réponse (non activé).
+- `learning` : liste de mots à largeur minimale (largeur du mot le plus large, compteur
+  « N mots » masqué) ; mots > 10 caractères dans une fenêtre de `10ch` (`.learn-word-long`,
+  `--len`) qui ne **défile** que lorsque le mot est sélectionné. Header : français au centre
+  de la ligne 1 (cellule du score, masqué dans ce mode), anglais en ligne 2, pas de flèche.
+  Zoom par défaut recalculé à la fin de `setupLearning()` ; clic sur un mot de la liste →
+  `_zoomReveal`.
+
+**Tester** : Chrome, clic droit → Inspecter, mode appareil. Le cache trompe : vérifier la
+`VERSION` affichée dans la console.
 
 ### editor.html + editor.js
 **Éditeur de contenu uniquement** (marqueurs, mots, image, audio).
