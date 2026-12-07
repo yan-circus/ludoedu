@@ -1,5 +1,5 @@
 // game.js — CliConVocabulary game logic
-const VERSION = 'v0.8.2';
+const VERSION = 'v0.8.8';
 console.log('%cCliConVocabulary ' + VERSION + ' [game]', 'color:#6c5ce7;font-weight:bold;font-size:14px');
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('version-display');
@@ -137,8 +137,6 @@ async function init() {
     if (MODE === 'learning') {
       _audioUnlocked = true;
       document.querySelector('.game-lives-area').style.visibility = 'hidden';
-      const stopBtn = document.querySelector('.game-stop-btn');
-      if (stopBtn) { stopBtn.textContent = '←'; stopBtn.title = 'Retour'; }
       setupLearning();
     } else {
       setupPlay();
@@ -573,6 +571,9 @@ function setupLearning() {
   renderLearningList(-1);
   document.getElementById('question-zone').innerHTML = '';
   renderMarkers(-1);
+  // Téléphone : zoom par défaut (image sur toute la hauteur) recalculé APRÈS l'insertion
+  // de la liste, qui rétrécit la zone d'image (celui fait dans init() était trop faible)
+  _zoomReset();
 }
 
 function _learningQuestion(selIdx) {
@@ -601,8 +602,21 @@ function renderLearningList(selIdx) {
     const w = allWords[i];
     const item = document.createElement('div');
     item.className = `learn-word-item${i === selIdx ? ' active' : ''}`;
-    item.innerHTML = `<div class="learn-word-en">${esc(w.en || w.fr)}</div>`;
-    item.addEventListener('click', () => { activeIdx = i; renderLearningList(i); renderMarkers(i); _learningQuestion(i); playWordAudio(i); });
+    // Mots de plus de 10 caractères : texte enveloppé dans un <span> que le CSS fait
+    // défiler sur téléphone (bloc mobile de game.css) ; --len règle la durée du défilement
+    const label = esc(w.en || w.fr);
+    const len   = (w.en || w.fr || '').length;
+    if (len > 10) {
+      item.classList.add('learn-word-long');
+      item.style.setProperty('--len', len);
+      item.innerHTML = `<div class="learn-word-en"><span class="learn-word-scroll">${label}</span></div>`;
+    } else {
+      item.innerHTML = `<div class="learn-word-en">${label}</div>`;
+    }
+    item.addEventListener('click', () => {
+      activeIdx = i; renderLearningList(i); renderMarkers(i); _learningQuestion(i); playWordAudio(i);
+      _zoomReveal(i);   // téléphone : glisse l'image pour amener le marqueur du mot dans l'écran
+    });
     list.appendChild(item);
   });
 

@@ -863,6 +863,39 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; backg
   /* ── Listen & type ── */
   .mode-listentype .question-hint  { display: none; }      /* « Tapez le mot que vous entendez » */
 
+  /* ── Apprentissage : liste de mots la plus étroite possible ──
+     Largeur = celle du mot le plus large (au lieu de 190px fixes), un mot par ligne.
+     Mots de plus de 10 caractères (.learn-word-long, --len posé par game.js) : fenêtre
+     de 10 caractères (10ch) ; quand le mot est sélectionné, le texte y défile en
+     aller-retour, avec une pause à chaque bout ; durée proportionnelle à la longueur.
+     Le compteur « 20 mots » est masqué (texte d'info, et il élargirait la liste). */
+  .learning-container { width: auto; }
+  .learning-header    { padding: 4px; }
+  .learn-word-count   { display: none; }
+  .learning-list      { padding: 4px 2px; }
+  .learn-word-item    { padding: 6px 2px; white-space: nowrap; }
+  .learn-word-long .learn-word-en { width: 10ch; overflow: hidden; }
+  .learn-word-scroll { display: inline-block; }
+  /* défile seulement quand le mot est sélectionné (clic sur le mot ou sur son marqueur) */
+  .learn-word-item.active .learn-word-scroll {
+    animation: learn-marquee calc(var(--len) * 0.15s) ease-in-out infinite alternate;
+  }
+  @keyframes learn-marquee {
+    0%, 15%   { transform: translateX(0); }
+    85%, 100% { transform: translateX(calc(-100% + 10ch)); }   /* fin du mot calée à droite */
+  }
+
+  /* Header : ligne 1 au centre le mot français (à la place du score, masqué dans ce mode),
+     ligne 2 le mot anglais ; pas de flèche. question-zone et question-learning en
+     display:contents pour placer les deux mots directement dans la grille du header.
+     Ligne 2 de hauteur fixe : le header ne saute pas à la 1re sélection. */
+  .mode-learning .game-header       { grid-template-rows: auto 34px; }
+  .mode-learning .question-zone,
+  .mode-learning .question-learning { display: contents; }
+  .mode-learning .question-sep      { display: none; }
+  .mode-learning .question-fr       { grid-column: 2; grid-row: 1; text-align: center; }
+  .mode-learning .question-word     { grid-column: 1 / -1; grid-row: 2; text-align: center; }
+
   /* ── Choose the word : les 3 choix côte à côte sur la ligne 2 ── */
   .mode-chooseword .question-hint { display: none; }        /* « Quel est le mot… » */
   .mode-chooseword .question-zone { padding: 0 44px; }      /* laisse la place au compteur, centrage symétrique */
